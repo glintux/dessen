@@ -754,3 +754,169 @@ int dessen::DesktopServices::bookCover(const char*, uint32_t height, uint8_t* ou
   for (uint32_t i = 4; i < n; ++i) out[i] = static_cast<uint8_t>(i * 37);
   return static_cast<int>(n);
 }
+
+namespace dessen {
+
+uint32_t DesktopServices::millisNow() {
+  if (fixedMillis >= 0) return static_cast<uint32_t>(fixedMillis) + millisOffset;
+  struct timespec ts {};
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return static_cast<uint32_t>(ts.tv_sec * 1000ULL + ts.tv_nsec / 1000000ULL) + millisOffset;
+}
+
+bool DesktopServices::xsHasTouchSample() { return !touchSamples.empty(); }
+
+int DesktopServices::xsTouchPop(int16_t* x, int16_t* y, uint16_t* flags) {
+  if (touchSamples.empty()) return 0;
+  const TouchSample s = touchSamples.front();
+  touchSamples.pop_front();
+  if (x) *x = s.x;
+  if (y) *y = s.y;
+  if (flags) *flags = s.flags;
+  return 1;
+}
+
+int DesktopServices::xsHeaderBand(freeink::ui::DrawTarget& target, const freeink::ui::DeviceContext& device,
+                                  const char* title) {
+  using namespace freeink::ui;
+  target.fill(Rect{0, 0, device.width, 76}, Paint::solid(Color::Black));
+  target.fill(Rect{0, 80, device.width, 3}, Paint::solid(Color::Black));
+  if (title && title[0]) {
+    TextStyle st;
+    st.font = DSN_FONT_TITLE;
+    st.align = TextAlign::Center;
+    st.inverted = true;
+    target.text(Rect{16, 0, static_cast<int16_t>(device.width - 32), 76}, title, st);
+  }
+  return 0;
+}
+
+int DesktopServices::xsDrawText(freeink::ui::DrawTarget& target, uint8_t font, int16_t x, int16_t y, int16_t h,
+                                const char* s, uint8_t flags) {
+  using namespace freeink::ui;
+  if (!s) return DSN_ERR_INVALID;
+  TextStyle st;
+  st.font = font == DSN_XS_FONT_TILE ? DSN_FONT_SMALL : (font == DSN_XS_FONT_UI ? DSN_FONT_BODY : DSN_FONT_TITLE);
+  st.inverted = (flags & 1) == 0;
+  const int16_t lh = target.lineHeight(st.font);
+  const int16_t boxH = h > lh ? h : lh;
+  target.text(Rect{x, y, 480, boxH}, s, st);
+  return 0;
+}
+
+int DesktopServices::xsMeasureText(uint8_t font, const char* s) {
+  if (!s) return 0;
+  static constexpr int kCharW[4] = {8, 12, 24, 34};
+  return static_cast<int>(strlen(s)) * kCharW[font & 3];
+}
+
+int DesktopServices::xsUiMetric(uint8_t font, uint8_t metric) {
+  static constexpr int kLineH[4] = {21, 42, 92, 133};
+  static constexpr int kInkH[4] = {13, 25, 57, 82};
+  switch (metric) {
+    case DSN_XS_METRIC_LINE_HEIGHT: return kLineH[font & 3];
+    case DSN_XS_METRIC_INK_HEIGHT:
+    case DSN_XS_METRIC_CAP_HEIGHT: return kInkH[font & 3];
+    case DSN_XS_METRIC_CHROME_HEIGHT: return 83;
+    case DSN_XS_METRIC_BODY_TOP: return 119;
+    case DSN_XS_METRIC_MARGIN: return 16;
+    case DSN_XS_METRIC_GUTTER: return 12;
+    default: return 0;
+  }
+}
+
+int DesktopServices::xsPreventSleep(bool on) {
+  lastPreventSleep = on;
+  return 0;
+}
+
+void DesktopServices::xsLog(const char* msg) {
+  lastLog = msg ? msg : "";
+}
+
+int DesktopServices::xsHasPlugin(const char* pluginId) {
+  if (!pluginId || !pluginId[0]) return 0;
+  return std::find(installedPlugins.begin(), installedPlugins.end(), pluginId) != installedPlugins.end() ? 1 : 0;
+}
+
+int DesktopServices::xsSetSleepAgenda(const char* text, uint32_t len) {
+  lastSleepAgenda.assign(text ? text : "", len);
+  if (!fsRoot_.empty()) {
+    const std::string path = appDir_ + "/sleep-agenda.txt";
+    if (len == 0) fsDelete(path.c_str());
+    else fsWrite(path.c_str(), reinterpret_cast<const uint8_t*>(lastSleepAgenda.data()), len);
+  }
+  return 1;
+}
+
+int DesktopServices::xsFsSize(const char* path) {
+  if (fsRoot_.empty()) return DSN_ERR_UNAVAILABLE;
+  if (!*path || path[strlen(path) - 1] == '/') return DSN_ERR_IO;
+  std::string leaf;
+  const Fd dir{openParent(fsRoot_, path, leaf)};
+  if (dir.value < 0) return DSN_ERR_IO;
+  struct stat st;
+  if (fstatat(dir.value, leaf.c_str(), &st, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISREG(st.st_mode)) return DSN_ERR_IO;
+  return st.st_size > INT_MAX ? DSN_ERR_TOO_BIG : static_cast<int>(st.st_size);
+}
+
+int DesktopServices::xsTextInputStart(const char* prompt, const char* initial, char* out, uint32_t cap,
+                                      uint8_t inputType) {
+  lastKbPrompt = prompt ? prompt : "";
+  lastKbInitial = initial ? initial : "";
+  lastKbType = inputType;
+  return textInputStart(prompt, out, cap);
+}
+
+int DesktopServices::xsLinkStart(uint16_t gameId) {
+  linkActive = true;
+  lastLinkGameId = gameId;
+  linkPhase = 1;
+  return 1;
+}
+
+int DesktopServices::xsLinkUpdate() { return linkActive ? linkPhase : 0; }
+
+int DesktopServices::xsLinkIsFirst() { return (linkActive && linkFirst) ? 1 : 0; }
+
+int DesktopServices::xsLinkPeerName(char* out, uint32_t cap) {
+  if (!out || cap == 0 || !linkActive) return 0;
+  const size_t n = std::min<size_t>(linkPeer.size(), cap - 1);
+  memcpy(out, linkPeer.data(), n);
+  out[n] = '\0';
+  return static_cast<int>(n);
+}
+
+int DesktopServices::xsLinkSend(const uint8_t* data, uint32_t len) {
+  if (!linkActive || len > 192) return 0;
+  lastLinkSent.assign(data, data + len);
+  return 1;
+}
+
+int DesktopServices::xsLinkRecv(uint8_t* out, uint32_t cap) {
+  if (!linkActive || linkIncoming.empty() || !out || cap == 0) return 0;
+  const size_t n = std::min<size_t>(linkIncoming.size(), cap);
+  memcpy(out, linkIncoming.data(), n);
+  linkIncoming.clear();
+  return static_cast<int>(n);
+}
+
+int DesktopServices::xsLinkSay(uint8_t note) {
+  if (!linkActive) return 0;
+  lastLinkSay = note;
+  return 1;
+}
+
+int DesktopServices::xsLinkTakeSay() {
+  if (!linkActive) return -1;
+  const int v = linkIncomingSay;
+  linkIncomingSay = -1;
+  return v;
+}
+
+void DesktopServices::xsLinkStop() {
+  linkActive = false;
+  linkPhase = 0;
+}
+
+}  // namespace dessen

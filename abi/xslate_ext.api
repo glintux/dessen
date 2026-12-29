@@ -1,0 +1,33 @@
+# XSlate extension ABI (160-191). Upstream abi/freeink.api owns 0-159.
+#
+# Merged after abi/freeink.api by tools/gen_api.py so upstream numbers and
+# compatibility remain completely untouched.
+
+# --- XSlate display & Toybox chrome (160-164) ---
+160 xs_refresh(u8 mode) : return self.requestRefresh(mode);
+161 xs_header_band(str title) -> i32 : result = self.drawHeaderBand(title);
+162 xs_draw_text(u8 font, i16 x, i16 y, i16 h, str s, u8 flags) -> i32 : result = self.drawToyboxText(font, x, y, h, s, flags);
+163 xs_measure_text(u8 font, str s) -> i32 : result = self.services() ? self.services()->xsMeasureText(font, s) : DSN_ERR_UNAVAILABLE;
+164 xs_ui_metric(u8 font, u8 metric) -> i32 : result = self.services() ? self.services()->xsUiMetric(font, metric) : DSN_ERR_UNAVAILABLE;
+
+# --- XSlate loop timing, touch stream, system & storage (165-173) ---
+165 xs_wait_event_timeout(u32 timeout_ms) -> u32 : return self.waitTimed(timeout_ms);
+166 xs_millis() -> u32 : result = self.services() ? self.services()->millisNow() : 0;
+167 xs_touch_pop(out sample) -> i32 : result = svcXsTouchPop(self, sample, sample_len);
+168 xs_prevent_sleep(u8 on) -> i32 : result = self.services() ? self.services()->xsPreventSleep(on != 0) : DSN_ERR_UNAVAILABLE;
+169 xs_log(str msg) : if (self.services()) self.services()->xsLog(msg);
+170 xs_has_plugin(str plugin_id) -> i32 : result = self.services() ? self.services()->xsHasPlugin(plugin_id) : 0;
+171 xs_set_sleep_agenda(buf text) -> i32 : result = svcXsSleepAgenda(self, text, text_len);
+172 xs_fs_size(buf path) -> i32 : result = svcXsFsSize(self, path, path_len);
+173 xs_text_input(str prompt, buf initial, out text, u8 input_type) -> i32 : return self.beginXsTextInput(prompt, initial, initial_len, text, text_len, input_type);
+
+# --- XSlate LinkPlay / ESP-NOW nearby multiplayer (176-184) ---
+176 xs_link_start(u16 game_id) -> i32 : result = self.services() ? self.services()->xsLinkStart(game_id) : DSN_ERR_UNAVAILABLE;
+177 xs_link_update() -> i32 : result = self.services() ? self.services()->xsLinkUpdate() : 0;
+178 xs_link_is_first() -> i32 : result = self.services() ? self.services()->xsLinkIsFirst() : 0;
+179 xs_link_peer_name(out name) -> i32 : result = self.services() ? self.services()->xsLinkPeerName(reinterpret_cast<char*>(name), name_len) : 0;
+180 xs_link_send(buf data) -> i32 : result = (data_len <= 192 && self.services()) ? self.services()->xsLinkSend(data, data_len) : 0;
+181 xs_link_recv(out data) -> i32 : result = self.services() ? self.services()->xsLinkRecv(data, data_len) : 0;
+182 xs_link_say(u8 note) -> i32 : result = self.services() ? self.services()->xsLinkSay(note) : 0;
+183 xs_link_take_say() -> i32 : result = self.services() ? self.services()->xsLinkTakeSay() : -1;
+184 xs_link_stop() : if (self.services()) self.services()->xsLinkStop();

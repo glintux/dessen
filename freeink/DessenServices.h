@@ -12,6 +12,7 @@
 
 namespace freeink::ui {
 class DrawTarget;
+struct DeviceContext;
 struct Rect;
 }
 
@@ -125,6 +126,34 @@ class Services {
   // Poll the single outstanding async op. Returns kPending or a final code; on a
   // two-output op (keygen) sets the secondary length via the op's own state.
   virtual int poll() { return -4; }
+
+  // ---- XSlate extensions (syscalls 160-191) ----
+  virtual uint32_t millisNow() { return 0; }
+  virtual bool xsHasTouchSample() { return false; }
+  virtual int xsTouchPop(int16_t*, int16_t*, uint16_t*) { return 0; }
+  virtual int xsHeaderBand(freeink::ui::DrawTarget&, const freeink::ui::DeviceContext&, const char*) { return -4; }
+  virtual int xsDrawText(freeink::ui::DrawTarget&, uint8_t, int16_t, int16_t, int16_t, const char*, uint8_t) {
+    return -4;
+  }
+  virtual int xsMeasureText(uint8_t, const char*) { return -4; }
+  virtual int xsUiMetric(uint8_t, uint8_t) { return -4; }
+  virtual int xsPreventSleep(bool) { return -4; }
+  virtual void xsLog(const char*) {}
+  virtual int xsHasPlugin(const char*) { return 0; }
+  virtual int xsSetSleepAgenda(const char*, uint32_t) { return -4; }
+  virtual int xsFsSize(const char*) { return -4; }
+  virtual int xsTextInputStart(const char* prompt, const char*, char* out, uint32_t cap, uint8_t) {
+    return textInputStart(prompt, out, cap);
+  }
+  virtual int xsLinkStart(uint16_t) { return -4; }
+  virtual int xsLinkUpdate() { return 0; }
+  virtual int xsLinkIsFirst() { return 0; }
+  virtual int xsLinkPeerName(char*, uint32_t) { return 0; }
+  virtual int xsLinkSend(const uint8_t*, uint32_t) { return 0; }
+  virtual int xsLinkRecv(uint8_t*, uint32_t) { return 0; }
+  virtual int xsLinkSay(uint8_t) { return 0; }
+  virtual int xsLinkTakeSay() { return -1; }
+  virtual void xsLinkStop() {}
 
 #ifdef DESSEN_DESKTOP
   // dsn_describe, a desktop call: an app's report of what it drew in `rect`

@@ -778,8 +778,109 @@ static void testLongRequests() {
   requestBlock::watch = false;
 }
 
+static void testXsExtensions(const char* appPath) {
+  namespace fs = std::filesystem;
+  std::string prefix = (fs::temp_directory_path() / "dessen-xsext-XXXXXX").string();
+  assert(mkdtemp(prefix.data()));
+  struct XsServices : dessen::DesktopServices {
+    explicit XsServices(std::string root) : DesktopServices(std::move(root)) {}
+    int kbCountdown = 0;
+    char* kbOut = nullptr;
+    uint32_t kbCap = 0;
+    int xsTextInputStart(const char* prompt, const char* initial, char* out, uint32_t cap,
+                         uint8_t inputType) override {
+      lastKbPrompt = prompt ? prompt : "";
+      lastKbInitial = initial ? initial : "";
+      lastKbType = inputType;
+      kbOut = out;
+      kbCap = cap;
+      kbCountdown = 2;
+      return dessen::kPending;
+    }
+    int poll() override {
+      if (kbCountdown <= 0) return DesktopServices::poll();
+      if (--kbCountdown > 0) return dessen::kPending;
+      const char* reply = "Hello";
+      const size_t n = strlen(reply);
+      assert(n + 1 <= kbCap);
+      memcpy(kbOut, reply, n + 1);
+      return static_cast<int>(n);
+    }
+  } svc(prefix);
+  svc.makeAppFolder();
+  svc.fixedMillis = 1000;
+  svc.installedPlugins = {"daybook-web"};
+  svc.touchSamples.push_back({12, 34, DSN_XS_TOUCH_DOWN});
+  svc.linkIncoming = {'O', 'K'};
+  svc.linkIncomingSay = 9;
+
+  dessen::FreeInkHost host;
+  host.setServices(&svc);
+  assert(host.load(mem, readApp(appPath), sizeof mem));
+  assert(host.takeRefreshMode() == DSN_REFRESH_DEFAULT);
+
+  DeviceContext screen;
+  screen.width = 480;
+  screen.height = 800;
+  screen.safeArea = Insets{10, 0, 0, 0};
+  TraceTarget target;
+  InputSnapshot none;
+
+  std::vector<uint8_t> modes;
+  int timedWaits = 0;
+  int kbPolls = 0;
+  for (int iter = 0; iter < 32; ++iter) {
+    const dessen::State st = host.step(target, screen, none);
+    if (host.takeRefreshRequest()) modes.push_back(host.takeRefreshMode());
+    if (st == dessen::State::Waiting) {
+      // Timed wait (200ms) must stay Waiting before deadline when touch queue is empty.
+      // Here touchSamples has 1 item so it wakes on the next step with touch pending.
+      if (++timedWaits == 1) {
+        // Temporarily pop and verify deadline hold, then re-push sample.
+        const auto saved = svc.touchSamples.front();
+        svc.touchSamples.pop_front();
+        svc.fixedMillis = 1100;
+        assert(host.step(target, screen, none) == dessen::State::Waiting);
+        svc.touchSamples.push_front(saved);
+      }
+      continue;
+    }
+    if (st == dessen::State::Busy) {
+      ++kbPolls;
+      continue;
+    }
+    if (st == dessen::State::Exited || st == dessen::State::Faulted) break;
+  }
+
+  fs::remove_all(prefix);
+  assert(host.state() == dessen::State::Exited);
+  if (host.exitCode() != 0) {
+    fprintf(stderr, "xsext_test failed at check %d\n", host.exitCode());
+    assert(false);
+  }
+  assert((modes == std::vector<uint8_t>{DSN_REFRESH_FAST, DSN_REFRESH_HALF, DSN_REFRESH_FULL}));
+  assert(host.takeRefreshMode() == DSN_REFRESH_DEFAULT);
+  assert(timedWaits >= 1 && kbPolls >= 1);
+  assert(svc.lastPreventSleep);
+  assert(svc.lastLog == "xs-ok");
+  assert(svc.lastSleepAgenda.size() == 250);
+  assert(svc.lastKbPrompt == "Title" && svc.lastKbInitial == "Init" && svc.lastKbType == DSN_XS_KB_URL);
+  assert(svc.lastLinkGameId == 0x0A02);
+  assert((svc.lastLinkSent == std::vector<uint8_t>{'M', 'O', 'V', 'E'}));
+  assert(svc.lastLinkSay == 7);
+  assert(!svc.linkActive);
+  // Header band lifted clip to outerClip_ and restored safe-area clip (0,10 480x790).
+  bool sawHeaderFill = false, sawRestoredClip = false, sawTextInPanelCoords = false;
+  for (const auto& op : target.ops) {
+    if (op == "fill 0,0 480x76 c4") sawHeaderFill = true;
+    if (op == "clip 0,10 480x790") sawRestoredClip = true;
+    if (op == "text 10,110 Hi") sawTextInPanelCoords = true;
+  }
+  assert(sawHeaderFill && sawRestoredClip && sawTextInPanelCoords);
+}
+
 int main(int argc, char** argv) {
-  assert(argc == 10);
+  assert(argc == 11);
   DeviceContext screen;
   screen.width = 480, screen.height = 800;
   TraceTarget target;
@@ -1127,6 +1228,7 @@ int main(int argc, char** argv) {
   testShelfFile();
   testFakeCovers();
   testManifest();
+  testXsExtensions(argv[10]);
 
   puts("freeink binding: PASS");
   return 0;

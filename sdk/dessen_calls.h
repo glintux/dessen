@@ -131,3 +131,26 @@ static inline int dsn_book_progress(const void *path, int path_len) { return (in
 static inline int dsn_open_home(int dest) { return (int)dsn_call1(DSN_SYS_OPEN_HOME, (long)(((unsigned)dest & 0xff))); }
 static inline int dsn_wifi_connect(void) { return (int)dsn_call0(DSN_SYS_WIFI_CONNECT); }
 static inline int dsn_book_cover(const void *path, int path_len, int height, void *pixels, int pixels_len) { return (int)dsn_call5(DSN_SYS_BOOK_COVER, (long)path, path_len, (long)(((unsigned)height & 0xffff)), (long)pixels, pixels_len); }
+static inline void dsn_xs_refresh(int mode) { dsn_call1(DSN_SYS_XS_REFRESH, (long)(((unsigned)mode & 0xff))); }
+static inline int dsn_xs_header_band(const char *title, int title_len) { return (int)dsn_call2(DSN_SYS_XS_HEADER_BAND, (long)title, title_len); }
+static inline int dsn_xs_draw_text(int font, int x, int y, int h, const char *s, int s_len, int flags) { return (int)dsn_call5(DSN_SYS_XS_DRAW_TEXT, (long)(((unsigned)font & 0xff) | ((unsigned)x & 0xffff) << 8), (long)(((unsigned)y & 0xffff) | ((unsigned)h & 0xffff) << 16), (long)s, s_len, (long)(((unsigned)flags & 0xff))); }
+static inline int dsn_xs_measure_text(int font, const char *s, int s_len) { return (int)dsn_call3(DSN_SYS_XS_MEASURE_TEXT, (long)(((unsigned)font & 0xff)), (long)s, s_len); }
+static inline int dsn_xs_ui_metric(int font, int metric) { return (int)dsn_call1(DSN_SYS_XS_UI_METRIC, (long)(((unsigned)font & 0xff) | ((unsigned)metric & 0xff) << 8)); }
+static inline unsigned dsn_xs_wait_event_timeout(unsigned timeout_ms) { return (unsigned)dsn_call1(DSN_SYS_XS_WAIT_EVENT_TIMEOUT, (long)timeout_ms); }
+static inline unsigned dsn_xs_millis(void) { return (unsigned)dsn_call0(DSN_SYS_XS_MILLIS); }
+static inline int dsn_xs_touch_pop(void *sample, int sample_len) { return (int)dsn_call2(DSN_SYS_XS_TOUCH_POP, (long)sample, sample_len); }
+static inline int dsn_xs_prevent_sleep(int on) { return (int)dsn_call1(DSN_SYS_XS_PREVENT_SLEEP, (long)(((unsigned)on & 0xff))); }
+static inline void dsn_xs_log(const char *msg, int msg_len) { dsn_call2(DSN_SYS_XS_LOG, (long)msg, msg_len); }
+static inline int dsn_xs_has_plugin(const char *plugin_id, int plugin_id_len) { return (int)dsn_call2(DSN_SYS_XS_HAS_PLUGIN, (long)plugin_id, plugin_id_len); }
+static inline int dsn_xs_set_sleep_agenda(const void *text, int text_len) { return (int)dsn_call2(DSN_SYS_XS_SET_SLEEP_AGENDA, (long)text, text_len); }
+static inline int dsn_xs_fs_size(const void *path, int path_len) { return (int)dsn_call2(DSN_SYS_XS_FS_SIZE, (long)path, path_len); }
+static inline int dsn_xs_text_input(const char *prompt, int prompt_len, const void *initial, int initial_len, void *text, int text_len, int input_type) { return (int)dsn_call7(DSN_SYS_XS_TEXT_INPUT, (long)prompt, prompt_len, (long)initial, initial_len, (long)text, text_len, (long)(((unsigned)input_type & 0xff))); }
+static inline int dsn_xs_link_start(int game_id) { return (int)dsn_call1(DSN_SYS_XS_LINK_START, (long)(((unsigned)game_id & 0xffff))); }
+static inline int dsn_xs_link_update(void) { return (int)dsn_call0(DSN_SYS_XS_LINK_UPDATE); }
+static inline int dsn_xs_link_is_first(void) { return (int)dsn_call0(DSN_SYS_XS_LINK_IS_FIRST); }
+static inline int dsn_xs_link_peer_name(void *name, int name_len) { return (int)dsn_call2(DSN_SYS_XS_LINK_PEER_NAME, (long)name, name_len); }
+static inline int dsn_xs_link_send(const void *data, int data_len) { return (int)dsn_call2(DSN_SYS_XS_LINK_SEND, (long)data, data_len); }
+static inline int dsn_xs_link_recv(void *data, int data_len) { return (int)dsn_call2(DSN_SYS_XS_LINK_RECV, (long)data, data_len); }
+static inline int dsn_xs_link_say(int note) { return (int)dsn_call1(DSN_SYS_XS_LINK_SAY, (long)(((unsigned)note & 0xff))); }
+static inline int dsn_xs_link_take_say(void) { return (int)dsn_call0(DSN_SYS_XS_LINK_TAKE_SAY); }
+static inline void dsn_xs_link_stop(void) { dsn_call0(DSN_SYS_XS_LINK_STOP); }

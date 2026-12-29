@@ -87,8 +87,14 @@ class FreeInkHost {
   int beginTextInput(const char* prompt, uint8_t* out, uint32_t cap);
   int beginKeygen(uint32_t bits, uint8_t* pub, uint32_t pubCap, uint8_t* priv, uint32_t privCap);
   int beginWifi();
+  int beginXsTextInput(const char* prompt, const uint8_t* initial, uint32_t initialLen, uint8_t* out, uint32_t cap,
+                       uint8_t inputType);
   int requestLaunch(int kind, const uint8_t* path, uint32_t pathLen); // open_book/settings/browser
   int requestLaunchHome(int dest);                                   // open_home
+  int requestRefresh(uint8_t mode);                                  // xs_refresh
+  int waitTimed(uint32_t timeoutMs);                                 // xs_wait_event_timeout
+  int drawHeaderBand(const char* title);                             // xs_header_band
+  int drawToyboxText(uint8_t font, int32_t x, int32_t y, int32_t h, const char* s, uint8_t flags);
   int setClip(int32_t x, int32_t y, int32_t w, int32_t h);           // set_clip
   int buttonHints(const uint8_t* labels, uint32_t len);              // button_hints
 #ifdef DESSEN_DESKTOP
@@ -107,6 +113,11 @@ class FreeInkHost {
     const bool r = refresh_;
     refresh_ = false;
     return r;
+  }
+  uint8_t takeRefreshMode() {
+    const uint8_t m = refreshMode_;
+    refreshMode_ = DSN_REFRESH_DEFAULT;
+    return m;
   }
   State state() const { return state_; }
   int exitCode() const { return static_cast<int>(vm_.x[10]); }
@@ -129,6 +140,9 @@ class FreeInkHost {
   dvm_t vm_{};
   State state_ = State::Exited;
   bool refresh_ = false;
+  uint8_t refreshMode_ = DSN_REFRESH_DEFAULT;
+  bool waitTimed_ = false;
+  uint32_t waitDeadlineMs_ = 0;
   uint32_t (*random_)() = nullptr;
   uint32_t fallbackSeed_ = 0x9e3779b9u;
   freeink::ui::FontId (*pointFont_)(void*, uint8_t) = nullptr;

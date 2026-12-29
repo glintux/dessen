@@ -60,6 +60,29 @@ pub const DSN_SYS_BOOK_PROGRESS: usize = 100;
 pub const DSN_SYS_OPEN_HOME: usize = 101;
 pub const DSN_SYS_WIFI_CONNECT: usize = 103;
 pub const DSN_SYS_BOOK_COVER: usize = 105;
+pub const DSN_SYS_XS_REFRESH: usize = 160;
+pub const DSN_SYS_XS_HEADER_BAND: usize = 161;
+pub const DSN_SYS_XS_DRAW_TEXT: usize = 162;
+pub const DSN_SYS_XS_MEASURE_TEXT: usize = 163;
+pub const DSN_SYS_XS_UI_METRIC: usize = 164;
+pub const DSN_SYS_XS_WAIT_EVENT_TIMEOUT: usize = 165;
+pub const DSN_SYS_XS_MILLIS: usize = 166;
+pub const DSN_SYS_XS_TOUCH_POP: usize = 167;
+pub const DSN_SYS_XS_PREVENT_SLEEP: usize = 168;
+pub const DSN_SYS_XS_LOG: usize = 169;
+pub const DSN_SYS_XS_HAS_PLUGIN: usize = 170;
+pub const DSN_SYS_XS_SET_SLEEP_AGENDA: usize = 171;
+pub const DSN_SYS_XS_FS_SIZE: usize = 172;
+pub const DSN_SYS_XS_TEXT_INPUT: usize = 173;
+pub const DSN_SYS_XS_LINK_START: usize = 176;
+pub const DSN_SYS_XS_LINK_UPDATE: usize = 177;
+pub const DSN_SYS_XS_LINK_IS_FIRST: usize = 178;
+pub const DSN_SYS_XS_LINK_PEER_NAME: usize = 179;
+pub const DSN_SYS_XS_LINK_SEND: usize = 180;
+pub const DSN_SYS_XS_LINK_RECV: usize = 181;
+pub const DSN_SYS_XS_LINK_SAY: usize = 182;
+pub const DSN_SYS_XS_LINK_TAKE_SAY: usize = 183;
+pub const DSN_SYS_XS_LINK_STOP: usize = 184;
 
 #[inline]
 unsafe fn dsn_call0(n: usize) -> i32 {
@@ -305,3 +328,49 @@ pub fn dsn_open_home(dest: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_OPEN_HOME, (
 pub fn dsn_wifi_connect() -> i32 { unsafe { dsn_call0(DSN_SYS_WIFI_CONNECT) } }
 #[inline]
 pub fn dsn_book_cover(path: &[u8], height: i32, pixels: &mut [u8]) -> i32 { unsafe { dsn_call5(DSN_SYS_BOOK_COVER, path.as_ptr() as usize, path.len(), ((height as u32 & 0xffff)) as usize, pixels.as_mut_ptr() as usize, pixels.len()) } }
+#[inline]
+pub fn dsn_xs_refresh(mode: i32) { unsafe { dsn_call1(DSN_SYS_XS_REFRESH, ((mode as u32 & 0xff)) as usize); } }
+#[inline]
+pub fn dsn_xs_header_band(title: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_HEADER_BAND, title.as_ptr() as usize, title.len()) } }
+#[inline]
+pub fn dsn_xs_draw_text(font: i32, x: i32, y: i32, h: i32, s: &[u8], flags: i32) -> i32 { unsafe { dsn_call5(DSN_SYS_XS_DRAW_TEXT, ((font as u32 & 0xff) | ((x as u32 & 0xffff) << 8)) as usize, ((y as u32 & 0xffff) | ((h as u32 & 0xffff) << 16)) as usize, s.as_ptr() as usize, s.len(), ((flags as u32 & 0xff)) as usize) } }
+#[inline]
+pub fn dsn_xs_measure_text(font: i32, s: &[u8]) -> i32 { unsafe { dsn_call3(DSN_SYS_XS_MEASURE_TEXT, ((font as u32 & 0xff)) as usize, s.as_ptr() as usize, s.len()) } }
+#[inline]
+pub fn dsn_xs_ui_metric(font: i32, metric: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_XS_UI_METRIC, ((font as u32 & 0xff) | ((metric as u32 & 0xff) << 8)) as usize) } }
+#[inline]
+pub fn dsn_xs_wait_event_timeout(timeout_ms: u32) -> u32 { unsafe { dsn_call1(DSN_SYS_XS_WAIT_EVENT_TIMEOUT, timeout_ms as usize) as u32 } }
+#[inline]
+pub fn dsn_xs_millis() -> u32 { unsafe { dsn_call0(DSN_SYS_XS_MILLIS) as u32 } }
+#[inline]
+pub fn dsn_xs_touch_pop(sample: &mut [u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_TOUCH_POP, sample.as_mut_ptr() as usize, sample.len()) } }
+#[inline]
+pub fn dsn_xs_prevent_sleep(on: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_XS_PREVENT_SLEEP, ((on as u32 & 0xff)) as usize) } }
+#[inline]
+pub fn dsn_xs_log(msg: &[u8]) { unsafe { dsn_call2(DSN_SYS_XS_LOG, msg.as_ptr() as usize, msg.len()); } }
+#[inline]
+pub fn dsn_xs_has_plugin(plugin_id: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_HAS_PLUGIN, plugin_id.as_ptr() as usize, plugin_id.len()) } }
+#[inline]
+pub fn dsn_xs_set_sleep_agenda(text: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_SET_SLEEP_AGENDA, text.as_ptr() as usize, text.len()) } }
+#[inline]
+pub fn dsn_xs_fs_size(path: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_FS_SIZE, path.as_ptr() as usize, path.len()) } }
+#[inline]
+pub fn dsn_xs_text_input(prompt: &[u8], initial: &[u8], text: &mut [u8], input_type: i32) -> i32 { unsafe { dsn_call7(DSN_SYS_XS_TEXT_INPUT, prompt.as_ptr() as usize, prompt.len(), initial.as_ptr() as usize, initial.len(), text.as_mut_ptr() as usize, text.len(), ((input_type as u32 & 0xff)) as usize) } }
+#[inline]
+pub fn dsn_xs_link_start(game_id: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_XS_LINK_START, ((game_id as u32 & 0xffff)) as usize) } }
+#[inline]
+pub fn dsn_xs_link_update() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_LINK_UPDATE) } }
+#[inline]
+pub fn dsn_xs_link_is_first() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_LINK_IS_FIRST) } }
+#[inline]
+pub fn dsn_xs_link_peer_name(name: &mut [u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_LINK_PEER_NAME, name.as_mut_ptr() as usize, name.len()) } }
+#[inline]
+pub fn dsn_xs_link_send(data: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_LINK_SEND, data.as_ptr() as usize, data.len()) } }
+#[inline]
+pub fn dsn_xs_link_recv(data: &mut [u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_LINK_RECV, data.as_mut_ptr() as usize, data.len()) } }
+#[inline]
+pub fn dsn_xs_link_say(note: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_XS_LINK_SAY, ((note as u32 & 0xff)) as usize) } }
+#[inline]
+pub fn dsn_xs_link_take_say() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_LINK_TAKE_SAY) } }
+#[inline]
+pub fn dsn_xs_link_stop() { unsafe { dsn_call0(DSN_SYS_XS_LINK_STOP); } }

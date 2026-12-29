@@ -364,6 +364,33 @@ int svcBookCover(FreeInkHost& self, const uint8_t* path, uint32_t pathLen, uint3
   return s->bookCover(pbuf, height, pixels, cap);
 }
 
+int svcXsTouchPop(FreeInkHost& self, uint8_t* out, uint32_t cap) {
+  Services* s = svc(self);
+  if (!s) return 0;
+  if (cap < sizeof(dsn_touch_sample_t)) return DSN_ERR_TOO_BIG;
+  int16_t x = 0, y = 0;
+  uint16_t flags = 0;
+  if (s->xsTouchPop(&x, &y, &flags) <= 0) return 0;
+  dsn_touch_sample_t sample{x, y, flags};
+  memcpy(out, &sample, sizeof(sample));
+  return 1;
+}
+
+int svcXsSleepAgenda(FreeInkHost& self, const uint8_t* text, uint32_t len) {
+  Services* s = svc(self);
+  if (!s) return DSN_ERR_UNAVAILABLE;
+  if (len > DSN_XS_SLEEP_AGENDA_MAX) return DSN_ERR_TOO_BIG;
+  return s->xsSetSleepAgenda(reinterpret_cast<const char*>(text), len);
+}
+
+int svcXsFsSize(FreeInkHost& self, const uint8_t* path, uint32_t pathLen) {
+  Services* s = svc(self);
+  if (!s) return DSN_ERR_UNAVAILABLE;
+  char pbuf[kPathMax + 1];
+  if (!guestPath(path, pathLen, pbuf)) return DSN_ERR_INVALID;
+  return s->xsFsSize(pbuf);
+}
+
 } // namespace
 
 uint32_t FreeInkHost::nextRandom() {
@@ -382,6 +409,9 @@ FontId FreeInkHost::fontFor(uint32_t font) const {
 
 bool FreeInkHost::load(uint8_t* mem, uint32_t len, uint32_t memCap) {
   refresh_ = false;
+  refreshMode_ = DSN_REFRESH_DEFAULT;
+  waitTimed_ = false;
+  waitDeadlineMs_ = 0;
   clipped_ = sideways_ = held_ = false;
 #ifdef DESSEN_DESKTOP
   panic_[0] = '\0';
@@ -406,8 +436,18 @@ State FreeInkHost::step(DrawTarget& target, const DeviceContext& device, const I
     vm_.x[10] = static_cast<uint32_t>(code); // result ready: resume the VM below
   } else if (state_ == State::Waiting) {
     const uint32_t ev = eventOf(input, viewOf(device), swipe, sideways, held);
-    if (!ev) return state_;
-    vm_.x[10] = ev; // wait_event's return value
+    if (ev) {
+      waitTimed_ = false;
+      vm_.x[10] = ev; // wait_event's return value
+    } else if (waitTimed_) {
+      const uint32_t now = services_ ? services_->millisNow() : 0;
+      const bool hasTouch = services_ && services_->xsHasTouchSample();
+      if (!hasTouch && static_cast<int32_t>(now - waitDeadlineMs_) < 0) return state_;
+      waitTimed_ = false;
+      vm_.x[10] = 0;
+    } else {
+      return state_;
+    }
   }
   target_ = &target;
   device_ = device;
@@ -665,6 +705,55 @@ int FreeInkHost::beginKeygen(uint32_t bits, uint8_t* pub, uint32_t pubCap, uint8
   if (code == kPending) return kBusy;
   vm_.x[10] = u(code);
   return 0;
+}
+
+int FreeInkHost::beginXsTextInput(const char* prompt, const uint8_t* initial, uint32_t initialLen, uint8_t* out,
+                                  uint32_t cap, uint8_t inputType) {
+  if (!services_) { vm_.x[10] = u(DSN_ERR_UNAVAILABLE); return 0; }
+  char initBuf[257];
+  const uint32_t copyLen = initialLen < 256 ? initialLen : 256;
+  if (initial && copyLen > 0) memcpy(initBuf, initial, copyLen);
+  initBuf[copyLen] = '\0';
+  const int code = services_->xsTextInputStart(prompt, initBuf, reinterpret_cast<char*>(out), cap, inputType);
+  if (code == kPending) return kBusy;
+  vm_.x[10] = u(code);
+  return 0;
+}
+
+int FreeInkHost::requestRefresh(uint8_t mode) {
+  refreshMode_ = mode <= DSN_REFRESH_FULL ? mode : DSN_REFRESH_DEFAULT;
+  refresh_ = true;
+  return kYield;
+}
+
+int FreeInkHost::waitTimed(uint32_t timeoutMs) {
+  if (timeoutMs == 0) {
+    vm_.x[10] = 0;
+    waitTimed_ = false;
+    return kYield;
+  }
+  const uint32_t now = services_ ? services_->millisNow() : 0;
+  waitTimed_ = true;
+  waitDeadlineMs_ = now + timeoutMs;
+  return kWait;
+}
+
+int FreeInkHost::drawHeaderBand(const char* title) {
+  if (!services_ || !target_) return DSN_ERR_UNAVAILABLE;
+  target_->setClipRect(outerClip_);
+  const int rc = services_->xsHeaderBand(*target_, device_, title);
+  target_->setClipRect(stepClip_);
+  return rc;
+}
+
+int FreeInkHost::drawToyboxText(uint8_t font, int32_t x, int32_t y, int32_t h, const char* s, uint8_t flags) {
+  if (!services_ || !target_) return DSN_ERR_UNAVAILABLE;
+  const View screen = viewOf(device_);
+  if (x < -kFar || y < -kFar || x >= screen.width + kFar || y >= screen.height + kFar) return DSN_ERR_INVALID;
+  const int32_t px = x + screen.originX;
+  const int32_t py = y + screen.originY;
+  return services_->xsDrawText(*target_, font, static_cast<int16_t>(px), static_cast<int16_t>(py),
+                               static_cast<int16_t>(h), s, flags);
 }
 
 namespace {

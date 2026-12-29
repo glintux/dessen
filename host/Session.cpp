@@ -129,6 +129,10 @@ void Session::run() {
         return;
       }
       waiting_ = false;
+      if (c == '.' && !parked) {
+        services_.millisOffset += 1000;
+        continue;
+      }
       in_.confirm = c == 'c' || c == 'C', in_.back = c == 'b', in_.prev = c == 'p', in_.next = c == 'n';
       if ((c == 't' || c == 'T') && input.point(in_.touchX, in_.touchY)) {
         if (c == 't' && services_.backTapped(in_.touchX, in_.touchY)) in_ = {}, in_.back = true;

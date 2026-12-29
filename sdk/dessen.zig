@@ -60,6 +60,29 @@ pub const DSN_SYS_BOOK_PROGRESS: usize = 100;
 pub const DSN_SYS_OPEN_HOME: usize = 101;
 pub const DSN_SYS_WIFI_CONNECT: usize = 103;
 pub const DSN_SYS_BOOK_COVER: usize = 105;
+pub const DSN_SYS_XS_REFRESH: usize = 160;
+pub const DSN_SYS_XS_HEADER_BAND: usize = 161;
+pub const DSN_SYS_XS_DRAW_TEXT: usize = 162;
+pub const DSN_SYS_XS_MEASURE_TEXT: usize = 163;
+pub const DSN_SYS_XS_UI_METRIC: usize = 164;
+pub const DSN_SYS_XS_WAIT_EVENT_TIMEOUT: usize = 165;
+pub const DSN_SYS_XS_MILLIS: usize = 166;
+pub const DSN_SYS_XS_TOUCH_POP: usize = 167;
+pub const DSN_SYS_XS_PREVENT_SLEEP: usize = 168;
+pub const DSN_SYS_XS_LOG: usize = 169;
+pub const DSN_SYS_XS_HAS_PLUGIN: usize = 170;
+pub const DSN_SYS_XS_SET_SLEEP_AGENDA: usize = 171;
+pub const DSN_SYS_XS_FS_SIZE: usize = 172;
+pub const DSN_SYS_XS_TEXT_INPUT: usize = 173;
+pub const DSN_SYS_XS_LINK_START: usize = 176;
+pub const DSN_SYS_XS_LINK_UPDATE: usize = 177;
+pub const DSN_SYS_XS_LINK_IS_FIRST: usize = 178;
+pub const DSN_SYS_XS_LINK_PEER_NAME: usize = 179;
+pub const DSN_SYS_XS_LINK_SEND: usize = 180;
+pub const DSN_SYS_XS_LINK_RECV: usize = 181;
+pub const DSN_SYS_XS_LINK_SAY: usize = 182;
+pub const DSN_SYS_XS_LINK_TAKE_SAY: usize = 183;
+pub const DSN_SYS_XS_LINK_STOP: usize = 184;
 
 fn call0(n: usize) i32 {
     return asm volatile ("ecall"
@@ -197,6 +220,29 @@ pub fn book_progress(path: []const u8) i32 { return call2(DSN_SYS_BOOK_PROGRESS,
 pub fn open_home(dest: i32) i32 { return call1(DSN_SYS_OPEN_HOME, @as(usize, (@as(u32, @bitCast(dest)) & 0xff))); }
 pub fn wifi_connect() i32 { return call0(DSN_SYS_WIFI_CONNECT); }
 pub fn book_cover(path: []const u8, height: i32, pixels: []u8) i32 { return call5(DSN_SYS_BOOK_COVER, @intFromPtr(path.ptr), path.len, @as(usize, (@as(u32, @bitCast(height)) & 0xffff)), @intFromPtr(pixels.ptr), pixels.len); }
+pub fn xs_refresh(mode: i32) void { _ = call1(DSN_SYS_XS_REFRESH, @as(usize, (@as(u32, @bitCast(mode)) & 0xff))); }
+pub fn xs_header_band(title: []const u8) i32 { return call2(DSN_SYS_XS_HEADER_BAND, @intFromPtr(title.ptr), title.len); }
+pub fn xs_draw_text(font: i32, x: i32, y: i32, h: i32, s: []const u8, flags: i32) i32 { return call5(DSN_SYS_XS_DRAW_TEXT, @as(usize, (@as(u32, @bitCast(font)) & 0xff) | ((@as(u32, @bitCast(x)) & 0xffff) << 8)), @as(usize, (@as(u32, @bitCast(y)) & 0xffff) | ((@as(u32, @bitCast(h)) & 0xffff) << 16)), @intFromPtr(s.ptr), s.len, @as(usize, (@as(u32, @bitCast(flags)) & 0xff))); }
+pub fn xs_measure_text(font: i32, s: []const u8) i32 { return call3(DSN_SYS_XS_MEASURE_TEXT, @as(usize, (@as(u32, @bitCast(font)) & 0xff)), @intFromPtr(s.ptr), s.len); }
+pub fn xs_ui_metric(font: i32, metric: i32) i32 { return call1(DSN_SYS_XS_UI_METRIC, @as(usize, (@as(u32, @bitCast(font)) & 0xff) | ((@as(u32, @bitCast(metric)) & 0xff) << 8))); }
+pub fn xs_wait_event_timeout(timeout_ms: u32) u32 { return @as(u32, @bitCast(call1(DSN_SYS_XS_WAIT_EVENT_TIMEOUT, @as(usize, timeout_ms)))); }
+pub fn xs_millis() u32 { return @as(u32, @bitCast(call0(DSN_SYS_XS_MILLIS))); }
+pub fn xs_touch_pop(sample: []u8) i32 { return call2(DSN_SYS_XS_TOUCH_POP, @intFromPtr(sample.ptr), sample.len); }
+pub fn xs_prevent_sleep(on: i32) i32 { return call1(DSN_SYS_XS_PREVENT_SLEEP, @as(usize, (@as(u32, @bitCast(on)) & 0xff))); }
+pub fn xs_log(msg: []const u8) void { _ = call2(DSN_SYS_XS_LOG, @intFromPtr(msg.ptr), msg.len); }
+pub fn xs_has_plugin(plugin_id: []const u8) i32 { return call2(DSN_SYS_XS_HAS_PLUGIN, @intFromPtr(plugin_id.ptr), plugin_id.len); }
+pub fn xs_set_sleep_agenda(text: []const u8) i32 { return call2(DSN_SYS_XS_SET_SLEEP_AGENDA, @intFromPtr(text.ptr), text.len); }
+pub fn xs_fs_size(path: []const u8) i32 { return call2(DSN_SYS_XS_FS_SIZE, @intFromPtr(path.ptr), path.len); }
+pub fn xs_text_input(prompt: []const u8, initial: []const u8, text: []u8, input_type: i32) i32 { return call7(DSN_SYS_XS_TEXT_INPUT, @intFromPtr(prompt.ptr), prompt.len, @intFromPtr(initial.ptr), initial.len, @intFromPtr(text.ptr), text.len, @as(usize, (@as(u32, @bitCast(input_type)) & 0xff))); }
+pub fn xs_link_start(game_id: i32) i32 { return call1(DSN_SYS_XS_LINK_START, @as(usize, (@as(u32, @bitCast(game_id)) & 0xffff))); }
+pub fn xs_link_update() i32 { return call0(DSN_SYS_XS_LINK_UPDATE); }
+pub fn xs_link_is_first() i32 { return call0(DSN_SYS_XS_LINK_IS_FIRST); }
+pub fn xs_link_peer_name(name: []u8) i32 { return call2(DSN_SYS_XS_LINK_PEER_NAME, @intFromPtr(name.ptr), name.len); }
+pub fn xs_link_send(data: []const u8) i32 { return call2(DSN_SYS_XS_LINK_SEND, @intFromPtr(data.ptr), data.len); }
+pub fn xs_link_recv(data: []u8) i32 { return call2(DSN_SYS_XS_LINK_RECV, @intFromPtr(data.ptr), data.len); }
+pub fn xs_link_say(note: i32) i32 { return call1(DSN_SYS_XS_LINK_SAY, @as(usize, (@as(u32, @bitCast(note)) & 0xff))); }
+pub fn xs_link_take_say() i32 { return call0(DSN_SYS_XS_LINK_TAKE_SAY); }
+pub fn xs_link_stop() void { _ = call0(DSN_SYS_XS_LINK_STOP); }
 
 /// What dsn_device fills in (sdk/dessen_abi.h's dsn_device_info): the safe
 /// area, the panel, its insets, the board's input, PSRAM and hint band.

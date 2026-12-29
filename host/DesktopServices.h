@@ -10,6 +10,7 @@
 #endif
 #include <cstdint>
 #include <ctime>
+#include <deque>
 #include <functional>
 #include <string>
 #include <vector>
@@ -137,6 +138,57 @@ class DesktopServices : public Services {
   // file and line in `error`, for a file that is not that.
   bool readHostData(std::string& error);
   static constexpr const char* kShelfFile = "/.dessen/shelf.tsv";
+
+  // XSlate extensions (syscalls 160-184)
+  struct TouchSample {
+    int16_t x = 0;
+    int16_t y = 0;
+    uint16_t flags = 0;
+  };
+  long long fixedMillis = -1;
+  uint32_t millisOffset = 0;
+  std::deque<TouchSample> touchSamples;
+  bool lastPreventSleep = false;
+  std::string lastLog;
+  std::string lastSleepAgenda;
+  std::vector<std::string> installedPlugins;
+  bool linkActive = false;
+  uint16_t lastLinkGameId = 0;
+  int linkPhase = 0;
+  bool linkFirst = true;
+  std::string linkPeer = "Peer";
+  std::vector<uint8_t> lastLinkSent;
+  std::vector<uint8_t> linkIncoming;
+  int lastLinkSay = -1;
+  int linkIncomingSay = -1;
+  std::string lastKbPrompt, lastKbInitial;
+  uint8_t lastKbType = 0;
+
+  uint32_t millisNow() override;
+  bool xsHasTouchSample() override;
+  int xsTouchPop(int16_t* x, int16_t* y, uint16_t* flags) override;
+  int xsHeaderBand(freeink::ui::DrawTarget& target, const freeink::ui::DeviceContext& device,
+                   const char* title) override;
+  int xsDrawText(freeink::ui::DrawTarget& target, uint8_t font, int16_t x, int16_t y, int16_t h, const char* s,
+                 uint8_t flags) override;
+  int xsMeasureText(uint8_t font, const char* s) override;
+  int xsUiMetric(uint8_t font, uint8_t metric) override;
+  int xsPreventSleep(bool on) override;
+  void xsLog(const char* msg) override;
+  int xsHasPlugin(const char* pluginId) override;
+  int xsSetSleepAgenda(const char* text, uint32_t len) override;
+  int xsFsSize(const char* path) override;
+  int xsTextInputStart(const char* prompt, const char* initial, char* out, uint32_t cap,
+                       uint8_t inputType) override;
+  int xsLinkStart(uint16_t gameId) override;
+  int xsLinkUpdate() override;
+  int xsLinkIsFirst() override;
+  int xsLinkPeerName(char* out, uint32_t cap) override;
+  int xsLinkSend(const uint8_t* data, uint32_t len) override;
+  int xsLinkRecv(uint8_t* out, uint32_t cap) override;
+  int xsLinkSay(uint8_t note) override;
+  int xsLinkTakeSay() override;
+  void xsLinkStop() override;
 
  private:
   time_t desktopNow() const;

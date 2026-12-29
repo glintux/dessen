@@ -184,3 +184,46 @@ typedef struct {
 #define DSN_PWR_CHARGING 2
 #define DSN_PWR_EXTERNAL 3
 #define DSN_PWR_FULL     4
+
+// ---- XSlate extension ABI constants (syscalls 160-191) ----
+
+// Refresh modes for xs_refresh(). DSN_REFRESH_DEFAULT preserves upstream refresh().
+#define DSN_REFRESH_FAST    0
+#define DSN_REFRESH_HALF    1
+#define DSN_REFRESH_FULL    2
+#define DSN_REFRESH_DEFAULT 0xff
+
+// Toybox font IDs for xs_draw_text(), xs_measure_text(), xs_ui_metric().
+#define DSN_XS_FONT_TILE  0
+#define DSN_XS_FONT_UI    1
+#define DSN_XS_FONT_LARGE 2
+#define DSN_XS_FONT_HUGE  3
+
+// UI metric IDs for xs_ui_metric().
+#define DSN_XS_METRIC_LINE_HEIGHT   0
+#define DSN_XS_METRIC_INK_HEIGHT    1
+#define DSN_XS_METRIC_CAP_HEIGHT    2
+#define DSN_XS_METRIC_CHROME_HEIGHT 3
+#define DSN_XS_METRIC_BODY_TOP      4
+#define DSN_XS_METRIC_MARGIN        5
+#define DSN_XS_METRIC_GUTTER        6
+
+// Keyboard input types for xs_text_input().
+#define DSN_XS_KB_TEXT     0
+#define DSN_XS_KB_PASSWORD 1
+#define DSN_XS_KB_URL      2
+
+// Buffered touch sample flags and wire struct for xs_touch_pop().
+#define DSN_XS_TOUCH_DOWN 1
+#define DSN_XS_TOUCH_MOVE 2
+#define DSN_XS_TOUCH_UP   4
+
+#define DSN_XS_SLEEP_AGENDA_MAX 1536
+
+#ifndef __ASSEMBLER__
+typedef struct {
+  int16_t x;
+  int16_t y;
+  uint16_t flags;
+} dsn_touch_sample_t; /* 6 bytes */
+#endif
