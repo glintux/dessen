@@ -74,6 +74,7 @@ pub const DSN_SYS_XS_HAS_PLUGIN: usize = 170;
 pub const DSN_SYS_XS_SET_SLEEP_AGENDA: usize = 171;
 pub const DSN_SYS_XS_FS_SIZE: usize = 172;
 pub const DSN_SYS_XS_TEXT_INPUT: usize = 173;
+pub const DSN_SYS_XS_WIFI_RELEASE: usize = 174;
 pub const DSN_SYS_XS_LINK_START: usize = 176;
 pub const DSN_SYS_XS_LINK_UPDATE: usize = 177;
 pub const DSN_SYS_XS_LINK_IS_FIRST: usize = 178;
@@ -83,6 +84,10 @@ pub const DSN_SYS_XS_LINK_RECV: usize = 181;
 pub const DSN_SYS_XS_LINK_SAY: usize = 182;
 pub const DSN_SYS_XS_LINK_TAKE_SAY: usize = 183;
 pub const DSN_SYS_XS_LINK_STOP: usize = 184;
+pub const DSN_SYS_XS_WORKER_OPEN: usize = 185;
+pub const DSN_SYS_XS_WORKER_SEND: usize = 186;
+pub const DSN_SYS_XS_WORKER_STEP: usize = 187;
+pub const DSN_SYS_XS_WORKER_CLOSE: usize = 188;
 
 fn call0(n: usize) i32 {
     return asm volatile ("ecall"
@@ -234,6 +239,7 @@ pub fn xs_has_plugin(plugin_id: []const u8) i32 { return call2(DSN_SYS_XS_HAS_PL
 pub fn xs_set_sleep_agenda(text: []const u8) i32 { return call2(DSN_SYS_XS_SET_SLEEP_AGENDA, @intFromPtr(text.ptr), text.len); }
 pub fn xs_fs_size(path: []const u8) i32 { return call2(DSN_SYS_XS_FS_SIZE, @intFromPtr(path.ptr), path.len); }
 pub fn xs_text_input(prompt: []const u8, initial: []const u8, text: []u8, input_type: i32) i32 { return call7(DSN_SYS_XS_TEXT_INPUT, @intFromPtr(prompt.ptr), prompt.len, @intFromPtr(initial.ptr), initial.len, @intFromPtr(text.ptr), text.len, @as(usize, (@as(u32, @bitCast(input_type)) & 0xff))); }
+pub fn xs_wifi_release() i32 { return call0(DSN_SYS_XS_WIFI_RELEASE); }
 pub fn xs_link_start(game_id: i32) i32 { return call1(DSN_SYS_XS_LINK_START, @as(usize, (@as(u32, @bitCast(game_id)) & 0xffff))); }
 pub fn xs_link_update() i32 { return call0(DSN_SYS_XS_LINK_UPDATE); }
 pub fn xs_link_is_first() i32 { return call0(DSN_SYS_XS_LINK_IS_FIRST); }
@@ -243,6 +249,10 @@ pub fn xs_link_recv(data: []u8) i32 { return call2(DSN_SYS_XS_LINK_RECV, @intFro
 pub fn xs_link_say(note: i32) i32 { return call1(DSN_SYS_XS_LINK_SAY, @as(usize, (@as(u32, @bitCast(note)) & 0xff))); }
 pub fn xs_link_take_say() i32 { return call0(DSN_SYS_XS_LINK_TAKE_SAY); }
 pub fn xs_link_stop() void { _ = call0(DSN_SYS_XS_LINK_STOP); }
+pub fn xs_worker_open(path: []const u8, mem_kb: u32) i32 { return call3(DSN_SYS_XS_WORKER_OPEN, @intFromPtr(path.ptr), path.len, @as(usize, mem_kb)); }
+pub fn xs_worker_send(data: []const u8) i32 { return call2(DSN_SYS_XS_WORKER_SEND, @intFromPtr(data.ptr), data.len); }
+pub fn xs_worker_step(budget: u32, resp: []u8) i32 { return call3(DSN_SYS_XS_WORKER_STEP, @as(usize, budget), @intFromPtr(resp.ptr), resp.len); }
+pub fn xs_worker_close() i32 { return call0(DSN_SYS_XS_WORKER_CLOSE); }
 
 /// What dsn_device fills in (sdk/dessen_abi.h's dsn_device_info): the safe
 /// area, the panel, its insets, the board's input, PSRAM and hint band.

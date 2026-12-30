@@ -68,6 +68,9 @@ int main(void) {
   int kb_len = dsn_xs_text_input("Title", 5, "Init", 4, kb_out, sizeof(kb_out), DSN_XS_KB_URL);
   if (kb_len != 5 || !streq(kb_out, "Hello")) return 20;
 
+  // 174 xs_wifi_release
+  if (dsn_xs_wifi_release() != 0) return 30;
+
   // 176..184 xs_link_*
   if (dsn_xs_link_start(0x0A02) != 1) return 21;
   if (dsn_xs_link_update() != 1) return 22;

@@ -74,6 +74,7 @@ pub const DSN_SYS_XS_HAS_PLUGIN: usize = 170;
 pub const DSN_SYS_XS_SET_SLEEP_AGENDA: usize = 171;
 pub const DSN_SYS_XS_FS_SIZE: usize = 172;
 pub const DSN_SYS_XS_TEXT_INPUT: usize = 173;
+pub const DSN_SYS_XS_WIFI_RELEASE: usize = 174;
 pub const DSN_SYS_XS_LINK_START: usize = 176;
 pub const DSN_SYS_XS_LINK_UPDATE: usize = 177;
 pub const DSN_SYS_XS_LINK_IS_FIRST: usize = 178;
@@ -83,6 +84,10 @@ pub const DSN_SYS_XS_LINK_RECV: usize = 181;
 pub const DSN_SYS_XS_LINK_SAY: usize = 182;
 pub const DSN_SYS_XS_LINK_TAKE_SAY: usize = 183;
 pub const DSN_SYS_XS_LINK_STOP: usize = 184;
+pub const DSN_SYS_XS_WORKER_OPEN: usize = 185;
+pub const DSN_SYS_XS_WORKER_SEND: usize = 186;
+pub const DSN_SYS_XS_WORKER_STEP: usize = 187;
+pub const DSN_SYS_XS_WORKER_CLOSE: usize = 188;
 
 #[inline]
 unsafe fn dsn_call0(n: usize) -> i32 {
@@ -357,6 +362,8 @@ pub fn dsn_xs_fs_size(path: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_FS_SIZ
 #[inline]
 pub fn dsn_xs_text_input(prompt: &[u8], initial: &[u8], text: &mut [u8], input_type: i32) -> i32 { unsafe { dsn_call7(DSN_SYS_XS_TEXT_INPUT, prompt.as_ptr() as usize, prompt.len(), initial.as_ptr() as usize, initial.len(), text.as_mut_ptr() as usize, text.len(), ((input_type as u32 & 0xff)) as usize) } }
 #[inline]
+pub fn dsn_xs_wifi_release() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_WIFI_RELEASE) } }
+#[inline]
 pub fn dsn_xs_link_start(game_id: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_XS_LINK_START, ((game_id as u32 & 0xffff)) as usize) } }
 #[inline]
 pub fn dsn_xs_link_update() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_LINK_UPDATE) } }
@@ -374,3 +381,11 @@ pub fn dsn_xs_link_say(note: i32) -> i32 { unsafe { dsn_call1(DSN_SYS_XS_LINK_SA
 pub fn dsn_xs_link_take_say() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_LINK_TAKE_SAY) } }
 #[inline]
 pub fn dsn_xs_link_stop() { unsafe { dsn_call0(DSN_SYS_XS_LINK_STOP); } }
+#[inline]
+pub fn dsn_xs_worker_open(path: &[u8], mem_kb: u32) -> i32 { unsafe { dsn_call3(DSN_SYS_XS_WORKER_OPEN, path.as_ptr() as usize, path.len(), mem_kb as usize) } }
+#[inline]
+pub fn dsn_xs_worker_send(data: &[u8]) -> i32 { unsafe { dsn_call2(DSN_SYS_XS_WORKER_SEND, data.as_ptr() as usize, data.len()) } }
+#[inline]
+pub fn dsn_xs_worker_step(budget: u32, resp: &mut [u8]) -> i32 { unsafe { dsn_call3(DSN_SYS_XS_WORKER_STEP, budget as usize, resp.as_mut_ptr() as usize, resp.len()) } }
+#[inline]
+pub fn dsn_xs_worker_close() -> i32 { unsafe { dsn_call0(DSN_SYS_XS_WORKER_CLOSE) } }

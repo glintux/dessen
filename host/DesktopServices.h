@@ -12,6 +12,7 @@
 #include <ctime>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -189,12 +190,22 @@ class DesktopServices : public Services {
   int xsLinkSay(uint8_t note) override;
   int xsLinkTakeSay() override;
   void xsLinkStop() override;
+  int xsWifiRelease() override;
+  int xsWorkerOpen(const char* path, uint32_t memKb) override;
+  int xsWorkerSend(const uint8_t* data, uint32_t len) override;
+  int xsWorkerStep(uint32_t budget, uint8_t* resp, uint32_t cap) override;
+  int xsWorkerClose() override;
+
+  ~DesktopServices() override;
+
+  struct WorkerState;
 
  private:
   time_t desktopNow() const;
   std::string fsRoot_, appDir_, netRoot_;
   bool stalled_ = false, cancelled_ = false;  // the stalled download, and whether Back stopped it
   freeink::ui::Rect back_{};                  // back_button's rect, panel pixels
+  std::unique_ptr<WorkerState> worker_;
 };
 
 }  // namespace dessen

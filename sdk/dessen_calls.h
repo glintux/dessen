@@ -145,6 +145,7 @@ static inline int dsn_xs_has_plugin(const char *plugin_id, int plugin_id_len) { 
 static inline int dsn_xs_set_sleep_agenda(const void *text, int text_len) { return (int)dsn_call2(DSN_SYS_XS_SET_SLEEP_AGENDA, (long)text, text_len); }
 static inline int dsn_xs_fs_size(const void *path, int path_len) { return (int)dsn_call2(DSN_SYS_XS_FS_SIZE, (long)path, path_len); }
 static inline int dsn_xs_text_input(const char *prompt, int prompt_len, const void *initial, int initial_len, void *text, int text_len, int input_type) { return (int)dsn_call7(DSN_SYS_XS_TEXT_INPUT, (long)prompt, prompt_len, (long)initial, initial_len, (long)text, text_len, (long)(((unsigned)input_type & 0xff))); }
+static inline int dsn_xs_wifi_release(void) { return (int)dsn_call0(DSN_SYS_XS_WIFI_RELEASE); }
 static inline int dsn_xs_link_start(int game_id) { return (int)dsn_call1(DSN_SYS_XS_LINK_START, (long)(((unsigned)game_id & 0xffff))); }
 static inline int dsn_xs_link_update(void) { return (int)dsn_call0(DSN_SYS_XS_LINK_UPDATE); }
 static inline int dsn_xs_link_is_first(void) { return (int)dsn_call0(DSN_SYS_XS_LINK_IS_FIRST); }
@@ -154,3 +155,7 @@ static inline int dsn_xs_link_recv(void *data, int data_len) { return (int)dsn_c
 static inline int dsn_xs_link_say(int note) { return (int)dsn_call1(DSN_SYS_XS_LINK_SAY, (long)(((unsigned)note & 0xff))); }
 static inline int dsn_xs_link_take_say(void) { return (int)dsn_call0(DSN_SYS_XS_LINK_TAKE_SAY); }
 static inline void dsn_xs_link_stop(void) { dsn_call0(DSN_SYS_XS_LINK_STOP); }
+static inline int dsn_xs_worker_open(const void *path, int path_len, unsigned mem_kb) { return (int)dsn_call3(DSN_SYS_XS_WORKER_OPEN, (long)path, path_len, (long)mem_kb); }
+static inline int dsn_xs_worker_send(const void *data, int data_len) { return (int)dsn_call2(DSN_SYS_XS_WORKER_SEND, (long)data, data_len); }
+static inline int dsn_xs_worker_step(unsigned budget, void *resp, int resp_len) { return (int)dsn_call3(DSN_SYS_XS_WORKER_STEP, (long)budget, (long)resp, resp_len); }
+static inline int dsn_xs_worker_close(void) { return (int)dsn_call0(DSN_SYS_XS_WORKER_CLOSE); }

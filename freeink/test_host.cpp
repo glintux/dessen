@@ -144,9 +144,12 @@ static void testPkcs12() {
   X509_gmtime_adj(X509_getm_notBefore(cert), 0);
   X509_gmtime_adj(X509_getm_notAfter(cert), 3600);
   X509_set_pubkey(cert, key);
-  X509_NAME* name = X509_get_subject_name(cert);
+  X509_NAME* name = X509_NAME_new();
+  assert(name);
   X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC, reinterpret_cast<const unsigned char*>("t"), -1, -1, 0);
+  X509_set_subject_name(cert, name);
   X509_set_issuer_name(cert, name);
+  X509_NAME_free(name);
   assert(X509_sign(cert, key, EVP_sha256()));
   PKCS12* p12 = PKCS12_create("pw", "f", key, cert, nullptr, 0, 0, 0, 0, 0);
   assert(p12);
@@ -879,8 +882,89 @@ static void testXsExtensions(const char* appPath) {
   assert(sawHeaderFill && sawRestoredClip && sawTextInPanelCoords);
 }
 
+static void testWorker(const char* workerPath) {
+  namespace fs = std::filesystem;
+  std::string prefix = (fs::temp_directory_path() / "dessen-worker-XXXXXX").string();
+  assert(mkdtemp(prefix.data()));
+  const fs::path root = prefix;
+  fs::create_directory(root / "app");
+
+  // Copy mock UCI worker into /app/uci_mock.dvm
+  fs::copy_file(workerPath, root / "app" / "uci_mock.dvm");
+
+  dessen::DesktopServices svc(root.string());
+  assert(svc.xsWifiRelease() == 0);
+
+  // Closed worker errors
+  uint8_t buf[512];
+  assert(svc.xsWorkerSend(reinterpret_cast<const uint8_t*>("uci\n"), 4) == DSN_ERR_INVALID);
+  assert(svc.xsWorkerStep(10000, buf, sizeof(buf)) == DSN_ERR_INVALID);
+
+  // Path traversal rejected
+  assert(svc.xsWorkerOpen("/app/../app/uci_mock.dvm", 128) < 0);
+  // Zero mem rejected
+  assert(svc.xsWorkerOpen("/app/uci_mock.dvm", 0) == DSN_ERR_INVALID);
+
+  // Open & round-trip UCI handshake
+  assert(svc.xsWorkerOpen("/app/uci_mock.dvm", 128) == 0);
+  auto runUntil = [&](const std::string& needle) {
+    std::string acc;
+    for (int i = 0; i < 400 && acc.find(needle) == std::string::npos; ++i) {
+      const int n = svc.xsWorkerStep(50000, buf, sizeof(buf));
+      assert(n >= 0);
+      if (n > 0) acc.append(reinterpret_cast<char*>(buf), static_cast<size_t>(n));
+    }
+    assert(acc.find(needle) != std::string::npos);
+    return acc;
+  };
+  const auto sendLine = [&](const char* s) {
+    const uint32_t len = static_cast<uint32_t>(strlen(s));
+    assert(svc.xsWorkerSend(reinterpret_cast<const uint8_t*>(s), len) == static_cast<int>(len));
+  };
+
+  sendLine("uci\n");
+  runUntil("uciok\n");
+  sendLine("isready\n");
+  runUntil("readyok\n");
+  sendLine("go\n");
+  runUntil("bestmove e2e4\n");
+
+  // Guest OOB pointer passed to worker_write returns DSN_ERR_INVALID (-1) without crashing.
+  sendLine("oobptr\n");
+  runUntil("ptrerr\n");
+
+  // Stdout backpressure: 10,240 'X' bytes + "\ndone\n" exceeds the 8 KB ring and must drain intact.
+  sendLine("flood\n");
+  std::string flooded = runUntil("\ndone\n");
+  const size_t xCount = std::count(flooded.begin(), flooded.end(), 'X');
+  assert(xCount == 40u * 256u);
+
+  // Clean exit drains final state and returns DSN_ERR_IO (-2).
+  sendLine("quit\n");
+  int exitRc = 0;
+  for (int i = 0; i < 50; ++i) {
+    exitRc = svc.xsWorkerStep(50000, buf, sizeof(buf));
+    if (exitRc < 0) break;
+  }
+  assert(exitRc == DSN_ERR_IO);
+  assert(svc.xsWorkerClose() == 0);
+
+  // Guest memory fault is contained and returns DSN_ERR_INVALID (-1).
+  assert(svc.xsWorkerOpen("/app/uci_mock.dvm", 128) == 0);
+  sendLine("fault\n");
+  int faultRc = 0;
+  for (int i = 0; i < 50; ++i) {
+    faultRc = svc.xsWorkerStep(50000, buf, sizeof(buf));
+    if (faultRc < 0) break;
+  }
+  assert(faultRc == DSN_ERR_INVALID);
+  assert(svc.xsWorkerClose() == 0);
+
+  fs::remove_all(root);
+}
+
 int main(int argc, char** argv) {
-  assert(argc == 11);
+  assert(argc == 12);
   DeviceContext screen;
   screen.width = 480, screen.height = 800;
   TraceTarget target;
@@ -1229,6 +1313,7 @@ int main(int argc, char** argv) {
   testFakeCovers();
   testManifest();
   testXsExtensions(argv[10]);
+  testWorker(argv[11]);
 
   puts("freeink binding: PASS");
   return 0;

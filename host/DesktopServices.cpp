@@ -24,6 +24,7 @@
 #include <FreeInkUICore.h>
 
 #include "../sdk/dessen_abi.h"
+#include "../vm/dessen_vm.h"
 #include "Describe.h"
 #include "Image.h"
 
@@ -917,6 +918,174 @@ int DesktopServices::xsLinkTakeSay() {
 void DesktopServices::xsLinkStop() {
   linkActive = false;
   linkPhase = 0;
+}
+
+namespace {
+constexpr uint32_t kWorkerStdinCap = 4096;
+constexpr uint32_t kWorkerStdoutCap = 8192;
+constexpr uint32_t kWorkerMinMemBytes = 64u * 1024u;
+constexpr uint32_t kWorkerMaxMemBytes = 4u * 1024u * 1024u;
+constexpr int kWorkerExit = 1;
+constexpr int kWorkerYield = 2;
+}  // namespace
+
+struct DesktopServices::WorkerState {
+  dvm_t vm{};
+  uint8_t* mem = nullptr;
+  size_t memCap = 0;
+  uint8_t stdinBuf[kWorkerStdinCap]{};
+  uint32_t stdinHead = 0, stdinTail = 0, stdinCount = 0;
+  uint8_t stdoutBuf[kWorkerStdoutCap]{};
+  uint32_t stdoutHead = 0, stdoutTail = 0, stdoutCount = 0;
+  bool open = false;
+  bool exited = false;
+  bool faulted = false;
+  int exitCode = 0;
+  DesktopServices* owner = nullptr;
+
+  ~WorkerState() {
+    if (mem) std::free(mem);
+  }
+};
+
+namespace {
+int workerEcall(dvm_t* vm, void* ctx) {
+  auto* w = static_cast<DesktopServices::WorkerState*>(ctx);
+  uint32_t* a = &vm->x[10];
+  switch (vm->x[17]) {
+    case 0:  // worker_exit(code)
+      w->exited = true;
+      w->exitCode = static_cast<int>(a[0]);
+      return kWorkerExit;
+    case 1: {  // worker_read(buf, cap) -> i32
+      const uint32_t cap = a[1];
+      uint8_t* dst = static_cast<uint8_t*>(dvm_ptr(vm, a[0], cap));
+      if (!dst) {
+        a[0] = static_cast<uint32_t>(DSN_ERR_INVALID);
+        return 0;
+      }
+      const uint32_t n = std::min(cap, w->stdinCount);
+      for (uint32_t i = 0; i < n; ++i) {
+        dst[i] = w->stdinBuf[w->stdinTail];
+        w->stdinTail = (w->stdinTail + 1u) % kWorkerStdinCap;
+      }
+      w->stdinCount -= n;
+      a[0] = n;
+      return 0;
+    }
+    case 2: {  // worker_write(buf, len) -> i32
+      const uint32_t len = a[1];
+      const uint8_t* src = static_cast<const uint8_t*>(dvm_ptr(vm, a[0], len));
+      if (!src) {
+        a[0] = static_cast<uint32_t>(DSN_ERR_INVALID);
+        return 0;
+      }
+      const uint32_t freeSpace = kWorkerStdoutCap - w->stdoutCount;
+      const uint32_t n = std::min(len, freeSpace);
+      for (uint32_t i = 0; i < n; ++i) {
+        w->stdoutBuf[w->stdoutHead] = src[i];
+        w->stdoutHead = (w->stdoutHead + 1u) % kWorkerStdoutCap;
+      }
+      w->stdoutCount += n;
+      a[0] = n;
+      return 0;
+    }
+    case 3:  // worker_millis() -> u32
+      a[0] = w->owner ? w->owner->millisNow() : 0u;
+      return 0;
+    case 4:  // worker_yield()
+      return kWorkerYield;
+    default:
+      a[0] = static_cast<uint32_t>(DSN_ERR_UNAVAILABLE);
+      return 0;
+  }
+}
+}  // namespace
+
+DesktopServices::~DesktopServices() = default;
+
+int DesktopServices::xsWifiRelease() { return 0; }
+
+int DesktopServices::xsWorkerOpen(const char* path, uint32_t memKb) {
+  if (fsRoot_.empty()) return DSN_ERR_UNAVAILABLE;
+  if (!path || !*path || path[strlen(path) - 1] == '/' || memKb == 0) return DSN_ERR_INVALID;
+  xsWorkerClose();
+
+  std::string leaf;
+  const Fd dir{openParent(fsRoot_, path, leaf)};
+  if (dir.value < 0) return DSN_ERR_IO;
+  FILE* file = openRegular(dir.value, leaf.c_str());
+  if (!file) return DSN_ERR_IO;
+
+  std::vector<uint8_t> image;
+  const int fileSize = readBounded(file, image, kWorkerMaxMemBytes);
+  if (fileSize < 0) return fileSize;
+  if (fileSize < 16) return DSN_ERR_INVALID;
+
+  size_t req = static_cast<size_t>(memKb) * 1024u;
+  const size_t minNeeded = static_cast<size_t>(fileSize) + 64u * 1024u;
+  if (req < minNeeded) req = minNeeded;
+  req = std::clamp<size_t>(req, kWorkerMinMemBytes, kWorkerMaxMemBytes);
+  req = (req + 3u) & ~size_t(3u);
+
+  auto state = std::make_unique<WorkerState>();
+  state->mem = static_cast<uint8_t*>(std::malloc(req));
+  if (!state->mem) return DSN_ERR_IO;
+  state->memCap = req;
+  memcpy(state->mem, image.data(), static_cast<size_t>(fileSize));
+  if (dvm_load(&state->vm, state->mem, static_cast<uint32_t>(fileSize), static_cast<uint32_t>(req)) != DVM_LOAD_OK) {
+    return DSN_ERR_INVALID;
+  }
+  state->open = true;
+  state->owner = this;
+  worker_ = std::move(state);
+  return 0;
+}
+
+int DesktopServices::xsWorkerSend(const uint8_t* data, uint32_t len) {
+  if (!worker_ || !worker_->open || worker_->exited || worker_->faulted) return DSN_ERR_INVALID;
+  if (len == 0) return 0;
+  if (!data) return DSN_ERR_INVALID;
+  const uint32_t freeSpace = kWorkerStdinCap - worker_->stdinCount;
+  const uint32_t n = std::min(len, freeSpace);
+  for (uint32_t i = 0; i < n; ++i) {
+    worker_->stdinBuf[worker_->stdinHead] = data[i];
+    worker_->stdinHead = (worker_->stdinHead + 1u) % kWorkerStdinCap;
+  }
+  worker_->stdinCount += n;
+  return static_cast<int>(n);
+}
+
+int DesktopServices::xsWorkerStep(uint32_t budget, uint8_t* resp, uint32_t cap) {
+  if (!worker_ || !worker_->open || !resp || cap == 0) return DSN_ERR_INVALID;
+  budget = std::clamp<uint32_t>(budget, 1000u, 500000u);
+
+  if (!worker_->exited && !worker_->faulted && worker_->stdoutCount < (kWorkerStdoutCap * 3u) / 4u) {
+    const int rc = dvm_run(&worker_->vm, budget, workerEcall, worker_.get());
+    if (rc < 0) {
+      worker_->faulted = true;
+    } else if (rc == kWorkerExit) {
+      worker_->exited = true;
+    }
+  }
+
+  if (worker_->stdoutCount > 0) {
+    const uint32_t n = std::min(worker_->stdoutCount, cap);
+    for (uint32_t i = 0; i < n; ++i) {
+      resp[i] = worker_->stdoutBuf[worker_->stdoutTail];
+      worker_->stdoutTail = (worker_->stdoutTail + 1u) % kWorkerStdoutCap;
+    }
+    worker_->stdoutCount -= n;
+    return static_cast<int>(n);
+  }
+  if (worker_->faulted) return DSN_ERR_INVALID;
+  if (worker_->exited) return DSN_ERR_IO;
+  return 0;
+}
+
+int DesktopServices::xsWorkerClose() {
+  worker_.reset();
+  return 0;
 }
 
 }  // namespace dessen
